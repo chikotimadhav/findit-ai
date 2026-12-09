@@ -13,6 +13,10 @@ app.use(express.json({ limit: '10mb' }))
 const PORT = process.env.PORT || 5000
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me'
 
+app.get('/', (req, res) => {
+  res.send('Findit AI Backend is Running!')
+})
+
 // --- Mongoose Models ---
 const userSchema = new mongoose.Schema(
   {
