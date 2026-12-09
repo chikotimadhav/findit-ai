@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { NavLink, Outlet, Link } from 'react-router-dom'
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, PackageSearch, PackageCheck, Sparkles, Bot, ShieldCheck,
   Bell, Handshake, Settings2, Menu, X, Search, ChevronDown, LogOut, User,
 } from 'lucide-react'
 import Logo from './Logo'
 import { useToast } from './Toast'
+import { useAuth } from '../services/authContext'
 
 const nav = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -40,6 +41,15 @@ export default function AppLayout() {
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const toast = useToast()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const initials = (user?.displayName || user?.email || 'U')
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 
   return (
     <div className="min-h-screen bg-sky-50">
@@ -47,9 +57,6 @@ export default function AppLayout() {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-navy-950 p-5 lg:flex">
         <div className="mb-8"><Logo light to="/app" /></div>
         <NavItems />
-        <p className="mt-auto rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-blue-100/70">
-          Phase 1 preview. Figures shown are synthetic sample data.
-        </p>
       </aside>
 
       {/* Mobile drawer */}
@@ -87,19 +94,34 @@ export default function AppLayout() {
                 onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}
                 className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-sky-50"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-600 text-xs font-bold text-white">DU</span>
-                <span className="hidden text-sm font-medium sm:block">Demo user</span>
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-600 text-xs font-bold text-white">{initials}</span>
+                <span className="hidden text-sm font-medium sm:block">{user?.displayName || user?.email}</span>
                 <ChevronDown size={14} />
               </button>
               {menu && (
-                <div role="menu" className="card absolute right-0 mt-2 w-48 p-1.5 text-sm">
-                  <button role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-sky-50"
-                    onClick={() => { setMenu(false); toast('Profile arrives with authentication in Phase 3.', 'error') }}>
-                    <User size={15} /> Profile
+                <div role="menu" className="card absolute right-0 mt-2 w-52 p-1.5 text-sm">
+                  <div className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500">
+                    <div className="font-semibold text-navy-900">{user?.displayName}</div>
+                    <div className="truncate">{user?.email}</div>
+                  </div>
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-sky-50"
+                    onClick={() => { setMenu(false); toast(`Signed in as ${user?.email} (${user?.role})`) }}
+                  >
+                    <User size={15} /> Account ({user?.role})
                   </button>
-                  <Link role="menuitem" to="/" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-sky-50">
-                    <LogOut size={15} /> Back to home
-                  </Link>
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-red-600 hover:bg-red-50"
+                    onClick={async () => {
+                      setMenu(false)
+                      await logout()
+                      navigate('/auth')
+                    }}
+                  >
+                    <LogOut size={15} /> Log out
+                  </button>
                 </div>
               )}
             </div>
