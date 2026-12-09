@@ -5,7 +5,7 @@ import { useReports } from '../services/reportStore'
 import { useToast } from '../components/Toast'
 
 export default function AdminPage() {
-  const { user, switchDemoRole, isFirebaseReady } = useAuth()
+  const { user } = useAuth()
   const { verifications, escalateVerification, matches, recoveries } = useAgents()
   const { lostReports, foundReports } = useReports()
   const toast = useToast()
@@ -18,15 +18,6 @@ export default function AdminPage() {
         <p className="mt-1 text-sm text-slate-500">
           Your current role is <strong>{user?.role ?? 'guest'}</strong>.
         </p>
-        {!isFirebaseReady && (
-          <button
-            type="button"
-            onClick={() => switchDemoRole('admin')}
-            className="btn-primary mt-4 text-xs"
-          >
-            Switch to Demo Admin role
-          </button>
-        )}
       </div>
     )
   }

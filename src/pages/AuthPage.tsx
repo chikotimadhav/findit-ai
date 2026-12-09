@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, Info, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import Logo from '../components/Logo'
 import { useAuth } from '../services/authContext'
 
 type Mode = 'login' | 'register' | 'reset'
 
 export default function AuthPage() {
-  const { login, register, resetPassword, isFirebaseReady } = useAuth()
+  const { login, register, resetPassword } = useAuth()
   const navigate = useNavigate()
 
   const [mode, setMode] = useState<Mode>('login')
@@ -47,15 +47,6 @@ export default function AuthPage() {
         <div className="mb-6 flex justify-center">
           <Logo />
         </div>
-
-        {!isFirebaseReady && (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            <Info size={15} className="mt-0.5 shrink-0" />
-            <span>
-              Firebase credentials are not configured in <code>.env</code>. You can continue using the app in local demo mode on the dashboard.
-            </span>
-          </div>
-        )}
 
         <h1 className="text-center text-xl font-bold text-navy-900">
           {mode === 'login' ? 'Sign in to FindIt AI' : mode === 'register' ? 'Create an account' : 'Reset your password'}
@@ -113,7 +104,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          <button type="submit" className="btn-accent w-full" disabled={loading || !isFirebaseReady}>
+          <button type="submit" className="btn-accent w-full" disabled={loading}>
             {loading && <Loader2 size={16} className="animate-spin" />}
             {mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset link'}
           </button>
@@ -135,9 +126,6 @@ export default function AuthPage() {
               </button>
             </>
           )}
-          <button type="button" onClick={() => navigate('/app')} className="ml-auto font-medium text-slate-600 hover:underline">
-            Continue in demo mode →
-          </button>
         </div>
       </div>
     </div>

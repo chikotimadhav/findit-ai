@@ -1,15 +1,4 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut,
-  updateProfile,
-  type User,
-} from 'firebase/auth'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { auth, db, isFirebaseConfigured } from '../lib/firebase'
 
 export type UserRole = 'user' | 'admin'
 
@@ -18,114 +7,92 @@ export interface AppUser {
   email: string
   displayName: string
   role: UserRole
-  isDemo?: boolean
 }
 
 interface AuthContextValue {
   user: AppUser | null
+  token: string | null
   loading: boolean
-  isFirebaseReady: boolean
+  isBackendReady: boolean
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, displayName: string) => Promise<void>
   logout: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
-  switchDemoRole: (role: UserRole) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-const DEMO_USER: AppUser = {
-  uid: 'demo-user-1',
-  email: 'alex.rivera@university.edu',
-  displayName: 'Alex Rivera',
-  role: 'admin',
-  isDemo: true,
-}
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const TOKEN_KEY = 'findit_jwt_token'
+const USER_KEY = 'findit_auth_user'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AppUser | null>(null)
-  const [loading, setLoading] = useState(isFirebaseConfigured)
+  const [user, setUser] = useState<AppUser | null>(() => {
+    try {
+      const raw = localStorage.getItem(USER_KEY)
+      return raw ? (JSON.parse(raw) as AppUser) : null
+    } catch {
+      return null
+    }
+  })
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY))
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
-      setLoading(false)
-      return
-    }
-
-    const unsub = onAuthStateChanged(auth, async (fbUser: User | null) => {
-      if (!fbUser) {
-        setUser(null)
-        setLoading(false)
-        return
-      }
-      let role: UserRole = 'user'
-      if (db) {
-        try {
-          const snap = await getDoc(doc(db, 'users', fbUser.uid))
-          if (snap.exists() && snap.data().role === 'admin') {
-            role = 'admin'
-          }
-        } catch {
-          // Default to user role if profile read fails
-        }
-      }
-      setUser({
-        uid: fbUser.uid,
-        email: fbUser.email ?? '',
-        displayName: fbUser.displayName ?? fbUser.email?.split('@')[0] ?? 'User',
-        role,
-      })
-      setLoading(false)
-    })
-
-    return () => unsub()
+    setLoading(false)
   }, [])
 
+  const saveSession = (nextToken: string, nextUser: AppUser) => {
+    localStorage.setItem(TOKEN_KEY, nextToken)
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser))
+    setToken(nextToken)
+    setUser(nextUser)
+  }
+
   const login = async (email: string, password: string) => {
-    if (!auth) throw new Error('Firebase Auth is not configured. Add VITE_FIREBASE_* keys to .env.')
-    await signInWithEmailAndPassword(auth, email, password)
+    const res = await fetch(`${API_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Login failed')
+    saveSession(data.token, data.user)
   }
 
   const register = async (email: string, password: string, displayName: string) => {
-    if (!auth || !db) throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env.')
-    const cred = await createUserWithEmailAndPassword(auth, email, password)
-    await updateProfile(cred.user, { displayName })
-    await setDoc(doc(db, 'users', cred.user.uid), {
-      uid: cred.user.uid,
-      email,
-      displayName,
-      role: 'user',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+    const res = await fetch(`${API_URL}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, displayName }),
     })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Registration failed')
+    saveSession(data.token, data.user)
   }
 
   const logout = async () => {
-    if (!auth) return
-    await signOut(auth)
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    setToken(null)
+    setUser(null)
   }
 
-  const resetPassword = async (email: string) => {
-    if (!auth) throw new Error('Firebase Auth is not configured.')
-    await sendPasswordResetEmail(auth, email)
-  }
-
-  const switchDemoRole = (role: UserRole) => {
-    if (isFirebaseConfigured) return
-    setUser((prev) => (prev ? { ...prev, role } : { ...DEMO_USER, role }))
+  const resetPassword = async (_email: string) => {
+    throw new Error('Password reset via email is not enabled on the MongoDB backend yet. Contact admin.')
   }
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        token,
         loading,
-        isFirebaseReady: isFirebaseConfigured,
+        isBackendReady: true,
         login,
         register,
         logout,
         resetPassword,
-        switchDemoRole,
       }}
     >
       {children}
